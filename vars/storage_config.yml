@@ -1,0 +1,15 @@
+#Variable file for task files - storage_config.yml, storage_iscsi_vlan_config.yml, storage_vlan_config.yml
+
+#Storage Bond10G Interface details
+#members to be defined with Eth in the format. Eg: Eth1/1
+#Only numerical digits between 100 to 1000 allowed for mlag_id
+#Operational link speed [variable 'speed' below] to be defined in terms of bytes.
+#For 10 Gigabyte operational speed, define 10G. [Possible values - 10G and 25G]
+#Interface descriptions append storage node data port numbers assuming all Storage Nodes' Port C -> Mellanox Switch A and all Storage Nodes' Port D -> Mellanox Switch B
+#List the storage Bond10G interfaces, their description, speed and MLAG IDs in list of dictionaries format
+storage_interfaces:
+- {members: "Eth1/13", description: "HCI_Storage_Node_01", mlag_id: 113, speed: 10G}
+- {members: "Eth1/14", description: "HCI_Storage_Node_02", mlag_id: 114, speed: 10G}
+- {members: "Eth1/15", description: "HCI_Storage_Node_03", mlag_id: 115, speed: 10G}
+- {members: "Eth1/16", description: "HCI_Storage_Node_04", mlag_id: 116, speed: 10G}
+#In case of additional storage nodes, add them here

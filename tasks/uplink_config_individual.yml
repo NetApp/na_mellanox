@@ -1,0 +1,129 @@
+# Set Jumbo frames, speed and description for uplink ports on Switch A
+- block:
+    - name: Set MTU, speed and description on uplink ports on Switch A
+      mellanox.onyx.onyx_interface:
+        name: "{{ item.members }}"
+        description: "{{ item.description_switch_a }}"
+        mtu: "{{ item.mtu }}"
+        speed: "{{ item.speed }}"
+      with_items:
+        - "{{ uplink_interfaces }}"
+  when: hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - uplink_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for uplink ports on Switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+# Set Jumbo frames, speed and description for uplink ports on Switch B
+- block:
+    - name: Set MTU, speed and description on uplink ports on Switch B
+      mellanox.onyx.onyx_interface:
+        name: "{{ item.members }}"
+        description: "{{ item.description_switch_b }}"
+        mtu: "{{ item.mtu }}"
+        speed: "{{ item.speed }}"
+      with_items:
+        - "{{ uplink_interfaces }}"
+  when: hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - uplink_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for uplink ports on Switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+#Configure spanning tree settings for uplink ports
+- block:
+    - name: Configure spanning tree on uplink ports
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface ethernet {{ item.members | regex_replace('^Eth(.*)$','\\1') }} spanning-tree port type {{ uplink_stp_type }}"
+      with_items:
+        - "{{ uplink_interfaces }}"
+  tags:
+    - spanning_tree
+    - uplink_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring spanning tree on uplink ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+#Set variables for configuring vlans on individual uplink interfaces
+- vars:
+    uplink_trunk: []
+  block:
+    - name: Set variables for configuring vlans on individual uplink ports
+      set_fact:
+        uplink_trunk: "{{ uplink_trunk + [item.vlan_id] }}"
+      with_items: "{{ na_vlans }}"
+      when: item.vlan_name|upper != "IPL" and item.vlan_name|upper != "NATIVE" and item.vlan_name.find("MOTION") == -1 and item.vlan_name.find("motion") == -1 and item.vlan_name.find("Motion") == -1 and item.vlan_name.find("NFS") == -1 and item.vlan_name.find("nfs") == -1 and item.vlan_name.find("SCSI") == -1 and item.vlan_name.find("scsi") == -1
+  tags:
+    - uplink_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting variables for configuring vlans on individual uplink interfaces] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+# Set vlans for the individual uplink ports
+- block:
+    - name: Set vlans for individual uplink ports
+      mellanox.onyx.onyx_l2_interface:
+        name: "{{ item[0].members }}"
+        mode: hybrid
+        access_vlan: "{{ item[1].vlan_id }}"
+        trunk_allowed_vlans: "{{ uplink_trunk }}"
+      with_nested:
+        -  "{{ uplink_interfaces }}"
+        -  "{{ na_vlans }}"
+      when: item[1].vlan_name|upper == "NATIVE"
+  tags:
+    - uplink_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting Vlans for individual uplink ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+          - 4. Ensure that the mlag_id is between 100 to 1000
+
+#Write configuration to memory
+- block:
+    - name: Write to memory
+      mellanox.onyx.onyx_config:
+        lines:
+          - "write memory"
+  tags:
+    - spanning_tree
+    - uplink_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Writing to memory] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task

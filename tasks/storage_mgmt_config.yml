@@ -1,0 +1,137 @@
+#Set MTU, description and speed for storage mgmt ports on Switch A
+#Applicable when connecting to NetApp HCI/Solidfire systems
+- block:
+    - name: Set MTU, speed and description on storage mgmt ports on Switch A
+      mellanox.onyx.onyx_interface:
+        name: "{{ item.members }}"
+        description: "{{ item.description }}:Port_A"
+        mtu: 1500
+        speed: 1G
+      with_items:
+        - "{{ storage_mgmt_interfaces }}"
+  when:
+    - storage_mgmt|bool
+    - hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - storage_mgmt
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for storage mgmt ports on Switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Set MTU, description and speed for storage mgmt ports on Switch B
+#Applicable when connecting to NetApp HCI/Solidfire systems
+- block:
+    - name: Set MTU, speed and description on storage mgmt ports on Switch B
+      mellanox.onyx.onyx_interface:
+        name: "{{ item.members }}"
+        description: "{{ item.description }}:Port_B"
+        mtu: 1500
+        speed: 1G
+      with_items:
+        - "{{ storage_mgmt_interfaces }}"
+  when:
+    - storage_mgmt|bool
+    - hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - storage_mgmt
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for storage mgmt ports on Switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Configure spanning tree settings for storage management ports
+#Applicable when connecting to NetApp HCI/Solidfire systems
+- block:
+    - name: Configure spanning tree on storage mgmt ports
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface ethernet {{ item.members | regex_replace('^Eth(.*)$','\\1') }} spanning-tree port type edge"
+          - "interface ethernet {{ item.members | regex_replace('^Eth(.*)$','\\1') }} spanning-tree bpdufilter enable"
+          - "interface ethernet {{ item.members | regex_replace('^Eth(.*)$','\\1') }} spanning-tree bpduguard enable"
+      with_items:
+        - "{{ storage_mgmt_interfaces }}"
+  when: storage_mgmt|bool
+  tags:
+    - spanning_tree
+    - storage_mgmt
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring spanning tree on storage mgmt ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+#Set variables for configuring vlans on storage mgmt interfaces
+#Applicable when connecting to NetApp HCI/Solidfire systems
+- vars:
+    storage_mgmt_trunk: []
+  block:
+    - name: Set variables for configuring vlans on storage mgmt interfaces
+      set_fact:
+        storage_mgmt_trunk: "{{ storage_mgmt_trunk + [item.vlan_id] }}"
+      with_items: "{{ na_vlans }}"
+      when: item.vlan_name|upper == "IB-MANAGEMENT" or item.vlan_name.find("MANAGEMENT") != -1 or item.vlan_name.find("management") != -1
+  tags:
+    - storage_mgmt
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting variables for configuring vlans on storage_mgmt ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Set vlans for the storage mgmt ports
+#Applicable when connecting to NetApp HCI/Solidfire systems
+- block:
+    - name: Set vlans for storage mgmt ports
+      mellanox.onyx.onyx_l2_interface:
+        name: "{{ item[0].members }}"
+        mode: hybrid
+        access_vlan: "{{ item[1].vlan_id }}"
+        trunk_allowed_vlans: "{{ storage_mgmt_trunk }}"
+      with_nested:
+        -  "{{ storage_mgmt_interfaces }}"
+        -  "{{ na_vlans }}"
+      when: item[1].vlan_name|upper == "NATIVE"
+  tags:
+    - storage_mgmt
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting Vlans on storage mgmt ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Write configuration to memory
+- block:
+    - name: Write to memory
+      mellanox.onyx.onyx_config:
+        lines:
+          - "write memory"
+  tags:
+    - spanning_tree
+    - storage_mgmt
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Writing to memory] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task

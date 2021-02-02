@@ -1,0 +1,206 @@
+# Set Jumbo frames, speed and description for compute ports on Switch A
+- block:
+    - name: Set MTU, speed and description on compute ports on Switch A
+      mellanox.onyx.onyx_interface:
+        name: "{{ member }}"
+        description: "{{ description }}:Port_D"
+        mtu: 9216
+        speed: "{{ speed }}"
+  when: hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for compute ports on Switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Set Jumbo frames, speed and description for compute ports on Switch B
+- block:
+    - name: Set MTU, speed and description on compute ports on Switch B
+      mellanox.onyx.onyx_interface:
+        name: "{{ member }}"
+        description: "{{ description }}:Port_E"
+        mtu: 9216
+        speed: "{{ speed }}"
+  when: hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for compute ports on Switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Set LACP parameters for compute MLAG ports
+- block:
+    - name: Set LACP parameters for compute MLAG ports
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface ethernet {{ member | regex_replace('^Eth(.*)$','\\1') }} lacp port-priority 10"
+          - "interface ethernet {{ member | regex_replace('^Eth(.*)$','\\1') }} lacp rate fast"
+          - "interface mlag-port-channel {{ mlag_id }} lacp-individual enable force"
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting LACP parameters for compute MLAG ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+#Configure spanning tree settings for compute ports in MLAG
+- block:
+    - name: Configure spanning tree on compute MLAG ports
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface mlag-port-channel {{ mlag_id }} spanning-tree port type edge"
+          - "interface mlag-port-channel {{ mlag_id }} spanning-tree bpdufilter enable"
+          - "interface mlag-port-channel {{ mlag_id }} spanning-tree bpduguard enable"
+  tags:
+    - spanning_tree
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring spanning tree on compute MLAG ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+#Set MTU and description for Port Channel on Switch A
+- block:
+    - name: Set Jumbo frames and description for compute port channels on Switch A
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface mlag-port-channel {{ mlag_id }} mtu 9216"
+          - "interface mlag-port-channel {{ mlag_id }} description {{ description }}:Port_D"
+          - "interface mlag-port-channel {{ mlag_id }} no shutdown"
+  when: hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU and description on compute portchannels on Switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Set MTU and description for Port Channel on Switch B
+- block:
+    - name: Set Jumbo frames and description for compute port channels on Switch B
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface mlag-port-channel {{ mlag_id }} mtu 9216"
+          - "interface mlag-port-channel {{ mlag_id }} description {{ description }}:Port_E"
+          - "interface mlag-port-channel {{ mlag_id }} no shutdown"
+  when: hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU and description on compute portchannels on Switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+# Create Link aggregation for Compute Links
+- block:
+    - name: Create link aggregation for compute ports
+      mellanox.onyx.onyx_linkagg:
+        name: Mpo{{ mlag_id }}
+        members: "{{ member }}"
+        mode: active
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Creating link aggregation for compute ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+#Set variables for allowing vlans on compute ports
+- vars:
+    compute_mlag_trunk: []
+  block:
+    - name: Set variables for allowing vlans on compute ports
+      set_fact:
+        compute_mlag_trunk: "{{ compute_mlag_trunk + [loop_item.vlan_id] }}"
+      with_items: "{{ na_vlans }}"
+      when: loop_item.vlan_name|upper != "IPL" and loop_item.vlan_name|upper != "NATIVE"
+      loop_control:
+        loop_var: loop_item
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting variables for allowing vlans on compute ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration.
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+# Set vlans for the compute ports
+- block:
+    - name: Set vlans for the compute ports
+      mellanox.onyx.onyx_l2_interface:
+        name: "Mpo{{ mlag_id }}"
+        mode: hybrid
+        access_vlan: "{{ loop_item.vlan_id }}"
+        trunk_allowed_vlans: "{{ compute_mlag_trunk }}"
+      with_items:
+        -  "{{ na_vlans }}"
+      when: loop_item.vlan_name|upper == "NATIVE"
+      loop_control:
+        loop_var: loop_item
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting Vlans on compute ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+          - 4. Ensure that the mlag_id is between 100 to 1000
+
+#Write configuration to memory
+- block:
+    - name: Write to memory
+      mellanox.onyx.onyx_config:
+        lines:
+          - "write memory"
+  tags:
+    - spanning_tree
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Writing to memory] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task

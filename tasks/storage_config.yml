@@ -1,0 +1,170 @@
+# Set Jumbo Frames, description and speed for storage ports on Switch A
+- block:
+    - name: Set MTU, speed and description on storage ports on Switch A
+      mellanox.onyx.onyx_interface:
+        name: "{{ item.members }}"
+        description: "{{ item.description }}:Port_C"
+        mtu: 9216
+        speed: "{{ item.speed }}"
+      with_items:
+        -  "{{ storage_interfaces }}"
+  when: hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for storage ports on Switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Set Jumbo Frames, description and speed for storage ports on Switch B
+- block:
+    - name: Set MTU, speed and description on storage ports on Switch B
+      mellanox.onyx.onyx_interface:
+        name: "{{ item.members }}"
+        description: "{{ item.description }}:Port_D"
+        mtu: 9216
+        speed: "{{ item.speed }}"
+      with_items:
+        -  "{{ storage_interfaces }}"
+  when: hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for storage ports on Switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Set LACP parameters for storage ports
+- block:
+    - name: Set LACP parameters for storage ports
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface ethernet {{ item.members | regex_replace('^Eth(.*)$','\\1') }} lacp port-priority 10"
+          - "interface ethernet {{ item.members | regex_replace('^Eth(.*)$','\\1') }} lacp rate fast"
+          - "interface mlag-port-channel {{ item.mlag_id }} lacp-individual enable force"
+      with_items:
+        - "{{ storage_interfaces }}"
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting LACP parameters for storage ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Configure spanning tree settings for storage ports
+- block:
+    - name: Configure spanning tree on storage ports
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface mlag-port-channel {{ item.mlag_id }} spanning-tree port type edge"
+          - "interface mlag-port-channel {{ item.mlag_id }} spanning-tree bpdufilter enable"
+          - "interface mlag-port-channel {{ item.mlag_id }} spanning-tree bpduguard enable"
+      with_items:
+        - "{{ storage_interfaces }}"
+  tags:
+    - spanning_tree
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring spanning tree on storage ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+#Set MTU and description for Port Channel on Switch A
+- block:
+    - name: Set Jumbo frames and description for storage port channels on Switch A
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface mlag-port-channel {{ item.mlag_id }} mtu 9216"
+          - "interface mlag-port-channel {{ item.mlag_id }} description {{ item.description }}:Port_C"
+          - "interface mlag-port-channel {{ item.mlag_id }} no shutdown"
+      with_items:
+        - "{{ storage_interfaces }}"
+  when: hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU and description on storage portchannels on Switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Set MTU and description for Port Channel on Switch B
+- block:
+    - name: Set Jumbo frames and description for storage port channels on Switch B
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface mlag-port-channel {{ item.mlag_id }} mtu 9216"
+          - "interface mlag-port-channel {{ item.mlag_id }} description {{ item.description }}:Port_D"
+          - "interface mlag-port-channel {{ item.mlag_id }} no shutdown"
+      with_items:
+        - "{{ storage_interfaces }}"
+  when: hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU and description on storage portchannels on Switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+# Create Link aggregation for Storage Links
+- block:
+    - name: Create link aggregation for storage ports
+      mellanox.onyx.onyx_linkagg:
+        name: "Mpo{{ item.mlag_id }}"
+        members: "{{ item.members }}"
+        mode: active
+      with_items:
+        - "{{ storage_interfaces }}"
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Creating link aggregation for storage ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Write configuration to memory
+- block:
+    - name: Write to memory
+      mellanox.onyx.onyx_config:
+        lines:
+          - "write memory"
+  tags:
+    - spanning_tree
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Writing to memory] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task

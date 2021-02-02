@@ -1,0 +1,160 @@
+# Create Link aggregation for Peer Links
+- block:
+    - name: Create peer link port-channel
+      mellanox.onyx.onyx_linkagg:
+        name: "{{ ipl_portchannel }}"
+        members: "{{ peer_link_interfaces.members }}"
+        mode: active
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Creating peer link port-channel] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Describe the ipl links
+- block:
+    - name: Configure description on IPL
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface port-channel {{ ipl_portchannel | regex_replace('^Po(.*)$','\\1') }} description Inter-Peer Link portchannel"
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Describing IPL links] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Configure IP address for peer link
+- block:
+    - name: Configure IP address on switch-A for peer link
+      mellanox.onyx.onyx_l3_interface:
+        name: "Vlan {{ item.vlan_id }}"
+        ipv4: "{{ ipl_ipaddr_a }}/{{ ipl_ip_subnet }}"
+      with_items:
+        - "{{ na_vlans }}"
+      when:
+        - item.vlan_name == "IPL"
+        - hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Creating IP address for peer link on switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Configure IP address for peer link
+- block:
+    - name: Configure IP address on switch-B for peer link
+      mellanox.onyx.onyx_l3_interface:
+        name: "Vlan {{ item.vlan_id }}"
+        ipv4: "{{ ipl_ipaddr_b }}/{{ ipl_ip_subnet }}"
+      with_items:
+        - "{{ na_vlans }}"
+      when:
+        - item.vlan_name == "IPL"
+        - hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Creating IP address for peer link on switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Configure Peer links
+- block:
+    - name: Configure IPL on Switch A
+      mellanox.onyx.onyx_mlag_ipl:
+        name: "{{ ipl_portchannel }}"
+        vlan_interface: "Vlan {{ item.vlan_id }}"
+        state: present
+        peer_address: "{{ ipl_ipaddr_b }}"
+      with_items:
+        - "{{ na_vlans }}"
+      when:
+        - item.vlan_name == "IPL"
+        - hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring IPL on switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+- block:
+    - name: Configure IPL on Switch B
+      mellanox.onyx.onyx_mlag_ipl:
+        name: "{{ ipl_portchannel }}"
+        vlan_interface: "Vlan {{ item.vlan_id }}"
+        state: present
+        peer_address: "{{ ipl_ipaddr_a }}"
+      with_items:
+        - "{{ na_vlans }}"
+      when:
+        - item.vlan_name == "IPL"
+        - hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring IPL on switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Configure MLAG VIP
+- block:
+    - name: Configure mlag-vip
+      mellanox.onyx.onyx_mlag_vip:
+        ipaddress: "{{ mlag_vip_ip }}"
+        group_name: "{{ mlag_domain_name }}"
+        state: present
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring MLAG VIP] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Configure DCB PFC on IPL
+- block:
+    - name: Configure DCB PFC on IPL
+      mellanox.onyx.onyx_pfc_interface:
+        name: "{{ ipl_portchannel }}"
+        state: enabled
+  tags:
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring DCB PFC on IPL] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task

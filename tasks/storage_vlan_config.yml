@@ -1,0 +1,66 @@
+#Set variables for allowing vlans on storage ports
+- vars:
+    storage_trunk: []
+  block:
+    - name: Set variables for allowing iSCSI vlans on storage ports
+      set_fact:
+        storage_trunk: "{{ storage_trunk + [item.vlan_id] }}"
+      with_items: "{{ na_vlans }}"
+      when: item.vlan_name.find("SCSI") != -1 or item.vlan_name.find("scsi") != -1
+    - name: Set variables for allowing NFS vlans on storage ports
+      set_fact:
+        storage_trunk: "{{ storage_trunk + [item.vlan_id] }}"
+      with_items: "{{ na_vlans }}"
+      when: item.vlan_name.find("NFS") != -1 or item.vlan_name.find("nfs") != -1
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting variables for allowing vlans on storage ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration.
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+
+# Set vlans for the storage ports
+- block:
+    - name: Set vlans for the storage ports
+      mellanox.onyx.onyx_l2_interface:
+        name: "Mpo{{ item[0].mlag_id }}"
+        mode: hybrid
+        access_vlan: "{{ item[1].vlan_id }}"
+        trunk_allowed_vlans: "{{ storage_trunk }}"
+      with_nested:
+        -  "{{ storage_interfaces }}"
+        -  "{{ na_vlans }}"
+      when: item[1].vlan_name|upper == "NATIVE"
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting Vlans on storage ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+          - 4. Ensure that the mlag_id is between 100 to 1000
+
+#Write configuration to memory
+- block:
+    - name: Write to memory
+      mellanox.onyx.onyx_config:
+        lines:
+          - "write memory"
+  tags:
+    - storage_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Writing to memory] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task

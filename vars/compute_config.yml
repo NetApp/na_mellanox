@@ -1,0 +1,24 @@
+#Variable file for task files - compute_config_individual.yml and compute_config_mlag.yml
+
+#Compute Interface details
+#Members to be defined with Eth in the format. Eg: Eth1/1
+#Fill the mlag_id field only if you intend to configure interfaces of compute nodes into bond or LAG with LACP
+#In case you do not intend to configure LACP on interfaces of compute nodes, either leave the mlag_id field unfilled or comment it or enter NA in the mlag_id field
+#In case you have a mixed architecture where some compute nodes require LACP and some don't,
+#1. Fill the mlag_id field with appropriate MLAG ID for interfaces that connect to compute nodes requiring LACP
+#2. Either fill NA or leave the mlag_id field blank or comment it for interfaces connecting to compute nodes that do not require LACP
+#Only numerical digits between 100 to 1000 allowed for mlag_id.
+#Operational link speed [variable 'speed' below] to be defined in terms of bytes.
+#For 10 Gigabyte operational speed, define 10G. [Possible values - 10G and 25G]
+#Interface descriptions append compute node port numbers assuming all Compute Nodes' Port D -> Mellanox Switch A and all Compute Nodes' Port E -> Mellanox Switch B
+#List the compute interfaces, their speed, MLAG IDs and their description in list of dictionaries format
+compute_interfaces:
+- members: "Eth1/2"
+  description: "HCI_Compute_Node_01"
+  mlag_id:   #Fill the mlag_id only if you wish to use LACP on interfaces towards compute nodes
+  speed: 10G
+- members: "Eth1/4"
+  description: "HCI_Compute_Node_02"
+  mlag_id: 104  #Fill the mlag_id only if you wish to use LACP on interfaces towards compute nodes
+  speed: 10G
+#In case of additional compute nodes, add them here in the same format as above

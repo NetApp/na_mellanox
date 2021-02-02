@@ -1,0 +1,17 @@
+#Variable file for task file storage_mgmt_config.yml
+
+#Storage Bond1G Interface
+#Mention whether or not these Mellanox switches will also be used for Storage Node Mgmt connections
+#Possible inputs for storage_mgmt are 'yes' and 'no'
+storage_mgmt: no
+
+#Storage Bond1G (Mgmt) interface details. Only if 'storage_mgmt' is set to 'yes'
+#Members to be defined with Eth in the format. Eg: Eth1/1
+#Interface descriptions append storage node management port numbers assuming all Storage Nodes' Port A -> Mellanox Switch A and all Storage Nodes' Port B -> Mellanox Switch B
+#List the storage Bond1G interfaces and their description in list of dictionaries format
+storage_mgmt_interfaces:
+- {members: "Eth1/5", description: "HCI_Storage_Node_01"}
+- {members: "Eth1/6", description: "HCI_Storage_Node_02"}
+- {members: "Eth1/7", description: "HCI_Storage_Node_03"}
+- {members: "Eth1/8", description: "HCI_Storage_Node_04"}
+#In case of additional storage nodes, add them here

@@ -1,0 +1,123 @@
+# Set Jumbo frames, speed and description for compute ports on Switch A
+- block:
+    - name: Set MTU, speed and description on compute ports on Switch A
+      mellanox.onyx.onyx_interface:
+        name: "{{ member }}"
+        description: "{{ description }}:Port_D"
+        mtu: 9216
+        speed: "{{ speed }}"
+  when: hostvars[inventory_hostname]['id'] == 'A'
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for compute ports on Switch A] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Set Jumbo frames, speed and description for compute ports on Switch B
+- block:
+    - name: Set MTU, speed and description on compute ports on Switch B
+      mellanox.onyx.onyx_interface:
+        name: "{{ member }}"
+        description: "{{ description }}:Port_E"
+        mtu: 9216
+        speed: "{{ speed }}"
+  when: hostvars[inventory_hostname]['id'] == 'B'
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting MTU, speed and description for compute ports on Switch B] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Configure spanning tree settings for compute ports
+- block:
+    - name: Configure spanning tree on compute ports
+      mellanox.onyx.onyx_config:
+        lines:
+          - "interface ethernet {{ member | regex_replace('^Eth(.*)$','\\1') }} spanning-tree port type edge"
+          - "interface ethernet {{ member | regex_replace('^Eth(.*)$','\\1') }} spanning-tree bpduguard enable"
+          - "interface ethernet {{ member | regex_replace('^Eth(.*)$','\\1') }} spanning-tree bpdufilter enable"
+  tags:
+    - spanning_tree
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring spanning tree for compute ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Set variables for configuring vlans on compute interfaces
+- vars:
+    compute_trunk: []
+  block:
+    - name: Set variables for configuring vlans on compute interfaces
+      set_fact:
+        compute_trunk: "{{ compute_trunk + [loop_item.vlan_id] }}"
+      with_items: "{{ na_vlans }}"
+      when: loop_item.vlan_name|upper != "IPL" and loop_item.vlan_name|upper != "NATIVE"
+      loop_control:
+        loop_var: loop_item
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting variables for configuring vlans on compute ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Set vlans for the compute ports
+- block:
+    - name: Set vlans for compute ports
+      mellanox.onyx.onyx_l2_interface:
+        name: "{{ member }}"
+        mode: hybrid
+        access_vlan: "{{ loop_item.vlan_id }}"
+        trunk_allowed_vlans: "{{ compute_trunk }}"
+      with_items:
+        -  "{{ na_vlans }}"
+      when: loop_item.vlan_name|upper == "NATIVE"
+      loop_control:
+        loop_var: loop_item
+  tags:
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting Vlans on compute ports] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Write configuration to memory
+- block:
+    - name: Write to memory
+      mellanox.onyx.onyx_config:
+        lines:
+          - "write memory"
+  tags:
+    - spanning_tree
+    - compute_config
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Writing to memory] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task

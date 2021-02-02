@@ -1,0 +1,23 @@
+#Variable file for task files - uplink_config_individual.yml and uplink_config_mlag.yml
+
+#Spanning-tree protocol type for uplink connections.
+#The valid options are 'network' and 'normal'; selection depends on the uplink switch model.
+uplink_stp_type: network
+
+#Uplink Switch LACP support
+#Possible options are 'yes' and 'no' - Set to 'yes' only if your uplink switch supports LACP
+uplink_switch_lacp: yes
+
+#Uplink Interface details
+#Members to be defined with Eth in the format. Eg: Eth1/1
+#Only numerical digits between 100 to 1000 allowed for mlag_id.
+#Operational link speed [variable 'speed' below] to be defined in terms of bytes.
+#For 10 Gigabyte operational speed, define 10G. [Possible values in Mellanox are 1G, 10G and 25G]
+#List the uplink interfaces, their description, MLAG IDs and their speed in list of dictionaries format
+uplink_interfaces:
+- members: "Eth1/18"
+  description_switch_a: "SwitchA:Ethx/y -> Uplink_Switch:Ethx/y"
+  description_switch_b: "SwitchB:Ethx/y -> Uplink_Switch:Ethx/y"
+  mlag_id: 118  #Fill the mlag_id only if 'uplink_switch_lacp' is set to 'yes'
+  speed: 10G
+  mtu: 1500

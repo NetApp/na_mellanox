@@ -1,0 +1,25 @@
+#Variable file for task file common_setup.yml
+#Common setup variables
+
+#Ansible connection variables for mellanox
+ansible_connection: network_cli
+ansible_network_os: onyx
+
+#Necessary VLANs for Standard NetApp HCI/Solidfire Deployment [native, Management, iSCSI_Storage, vMotion, VM_Network, IPL]
+#Any additional VLANs can be added to this in the prescribed format below
+na_vlans:
+- {vlan_id: 2 , vlan_name: "native" }
+- {vlan_id: 3292 , vlan_name: "IB-Management" }
+- {vlan_id: 101 , vlan_name: "iSCSI" }
+- {vlan_id: 102 , vlan_name: "vMotion" }
+- {vlan_id: 103 , vlan_name: "VM_Network" }
+- {vlan_id: 4000 , vlan_name: "IPL" }
+
+#LACP load balancing algorithm for IP hash method
+#Possible options are: 'destination-mac', 'destination-ip', 'destination-port', 'source-mac', 'source-ip', 'source-port', 'source-destination-mac', 'sour>
+#This variable takes multiple options in a single go
+#For eg: if you want to configure load to be distributed in the port-channel based on the traffic source and destination IP address and port number, use >
+#By default, Mellanox sets it to source-destination-mac. Enter the values below only if you intend to configure any other load balancing algorithm
+#Make sure the load balancing algorithm that is set here is also replicated on the host side
+#Recommended algorithm is source-destination-ip source-destination-port
+lacp_load_balance: "source-destination-ip source-destination-port"

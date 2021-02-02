@@ -1,0 +1,101 @@
+# Enable relevant protocols for operations on ONYX
+- block:
+    - name: Enable relevant protocols
+      mellanox.onyx.onyx_protocol:
+        mlag: enabled
+        lacp: enabled
+        spanning_tree: enabled
+        lldp: enabled
+        ip_routing: enabled
+        dcb_pfc: enabled
+  tags:
+    - common_setup
+    - spanning_tree
+    - storage_mgmt
+    - uplink_config
+    - uplink_mlag_config
+    - compute_config
+    - storage_config
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Enabling relevant protocols] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+# Configure VLANs
+- block:
+    - name: Configure vlans
+      mellanox.onyx.onyx_vlan:
+        vlan_id: "{{ item.vlan_id }}"
+        name: "{{ item.vlan_name }}"
+      with_items:
+        - "{{ na_vlans }}"
+  tags:
+    - common_setup
+    - storage_mgmt
+    - uplink_config
+    - uplink_mlag_config
+    - compute_config
+    - storage_config
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Configuring Vlans] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+
+#Set Load balancing algorithm
+- block:
+    - name: Set LACP load balancing algorithm
+      mellanox.onyx.onyx_config:
+        lines:
+          - "port-channel load-balance ethernet {{ lacp_load_balance }}"
+  when: (lacp_load_balance is defined) and (lacp_load_balance|length > 0)
+  tags:
+    - common_setup
+    - storage_mgmt
+    - uplink_config
+    - uplink_mlag_config
+    - compute_config
+    - storage_config
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Setting LACP load balancing algorithm] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
+          - 4. Ensure that the mlag_id is between 100 to 1000
+
+#Write configuration to memory
+- block:
+    - name: Write to memory
+      mellanox.onyx.onyx_config:
+        lines:
+          - "write memory"
+  tags:
+    - common_setup
+    - spanning_tree
+    - storage_mgmt
+    - uplink_config
+    - uplink_mlag_config
+    - compute_config
+    - storage_config
+    - ipl_mlag
+  rescue:
+    - name: Failure message
+      debug:
+        msg:
+          - "TASK [Writing to memory] FAILED. Hints:"
+          - 1. Check the failure error message
+          - 2. Check vars file to ensure there is no discrepancy in the variable declaration
+          - 3. Ensure that there is no residual configuration on the switch that can cause failure of this task
